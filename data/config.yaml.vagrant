@@ -34,45 +34,45 @@ topics:
         'on': ['yes', 'yeah', 'y', 'yay', 'go']
         'off': ['no', 'nope', 'n', 'nay', 'halt', 'bye']
     # topics for testing timestamps. These are silly and stupid
-    # in a real world scenario, but will let us test the logic
-    # as long as 1 hour has not gone by since the parser processed
-    # them and also as long as a new day begins. BE AWARE! 8o
+    # in a real world scenario, but will let us test the logic.
+    # They span the whole day (or next to nothing), so the outcome
+    # does not depend on what time it is. Relative values, like
+    # "in 1 hour", also work but only until the end of the day.
     /positive/on_enabled_before:
-        on_enabled_before: in 1 hour
+        on_enabled_before: 11:59:59 pm
     /positive/on_enabled_after:
-        on_enabled_after: 1 second ago
+        on_enabled_after: 12:00 am
     /positive/on_enabled_between:
-        on_enabled_between: 1 second ago , in 1 hour
+        on_enabled_between: 12:00 am, 11:59:59 pm
     /positive/on_disabled_before:
-        on_disabled_before: 1 second ago
+        on_disabled_before: 12:00 am
     /positive/on_disabled_after:
-        on_disabled_after: in 1 hour
+        on_disabled_after: 11:59:59 pm
     /positive/on_disabled_between:
-        on_disabled_between: 1 hour ago , now
+        on_disabled_between: 12:00 am, 12:00:01 am
     /positive/combo_on_enabled:
-        on_enabled_before: in 1 hour
-        on_enabled_after: 1 second ago
-        on_enabled_between: 1 second ago , in 1 hour
-        on_disabled_before: 1 second ago
-        on_disabled_after: in 1 hour
-        on_disabled_between: 1 hour ago , now
+        on_enabled_before: 11:59:59 pm
+        on_enabled_after: 12:00 am
+        on_enabled_between: 12:00 am, 11:59:59 pm
+        on_disabled_before: 12:00 am
+        on_disabled_after: 11:59:59 pm
+        on_disabled_between: 12:00 am, 12:00:01 am
     /negative/on_enabled_before:
-        on_enabled_before: 1 second ago
+        on_enabled_before: 12:00 am
     /negative/on_enabled_after:
-        on_enabled_after: in 1 hour
+        on_enabled_after: 11:59:59 pm
     /negative/on_enabled_between:
-        on_enabled_between: 1 hour ago, 1 second ago
+        on_enabled_between: 12:00 am, 12:00:01 am
     /negative/on_disabled_before:
-        on_disabled_before: in 1 hour
+        on_disabled_before: 11:59:59 pm
     /negative/on_disabled_after:
-        on_disabled_after: 1 second ago
+        on_disabled_after: 12:00 am
     /negative/on_disabled_between:
-        on_disabled_between: now, in 1 hour
+        on_disabled_between: 12:00 am, 11:59:59 pm
     /negative/combo_on_disabled:
-        on_enabled_before: 1 second ago
-        on_enabled_after: in 1 hour
-        on_enabled_between: 1 hour ago, 1 second ago
-        on_disabled_before: in 1 hour
-        on_disabled_after: 1 second ago
-        on_disabled_between: now, in 1 hour
-
+        on_enabled_before: 12:00 am
+        on_enabled_after: 11:59:59 pm
+        on_enabled_between: 12:00 am, 12:00:01 am
+        on_disabled_before: 11:59:59 pm
+        on_disabled_after: 12:00 am
+        on_disabled_between: 12:00 am, 11:59:59 pm
