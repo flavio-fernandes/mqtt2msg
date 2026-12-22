@@ -7,44 +7,49 @@ VAGRANTFILE_API_VERSION = "2"
 Vagrant.require_version ">=1.7.0"
 
 $bootstrap_ubuntu = <<SCRIPT
+set -o errexit
+export DEBIAN_FRONTEND=noninteractive
 # apt-get update && sudo apt-get -y upgrade && sudo apt-get -y dist-upgrade
-apt update
-apt install -y software-properties-common
-add-apt-repository -y ppa:deadsnakes/ppa
-apt install -y python3.9 python3.9-venv
-ln -sf python3.9 /usr/bin/python3
-
+apt-get update
+# The native Python 3 is recent enough
+apt-get install -y python3-venv python3-pip
 SCRIPT
 
 $install_mosquitto = <<SCRIPT
-apt install -y mosquitto mosquitto-clients
+set -o errexit
+export DEBIAN_FRONTEND=noninteractive
+apt-get install -y mosquitto mosquitto-clients
 
 cat <<EOT > /etc/mosquitto/conf.d/localbroker.conf
 allow_anonymous true
-bind_address 192.168.123.123
+listener 1883 192.168.123.123
 EOT
 
-systemctl enable --now mosquitto
+systemctl enable mosquitto
+systemctl restart mosquitto
 systemctl status --full --no-pager mosquitto
 SCRIPT
 
 $install_mqtt2msg = <<SCRIPT
+set -o errexit
 rm -rf /vagrant/env
 /vagrant/mqtt2msg/bin/create-env.sh
 source /vagrant/env/bin/activate
 pip install --upgrade pip
-echo '[ -e /vagrant/env/bin/activate ] && source /vagrant/env/bin/activate' >> ~/.bashrc
+grep -qF '/vagrant/env/bin/activate' ~/.bashrc || \
+    echo '[ -e /vagrant/env/bin/activate ] && source /vagrant/env/bin/activate' >> ~/.bashrc
 
-ln -s /vagrant/data/config.yaml.vagrant ~/mqtt2msg.config.yaml
+ln -sfn /vagrant/data/config.yaml.vagrant ~/mqtt2msg.config.yaml
 sudo cp -v /vagrant/mqtt2msg/bin/mqtt2msg.service.vagrant /lib/systemd/system/mqtt2msg.service
 sudo systemctl enable --now mqtt2msg.service
 
-ln -s /vagrant/mqtt2msg/bin/tail_log.sh ~/
-ln -s /vagrant/mqtt2msg/bin/reload_config.sh ~/
-ln -s /vagrant/mqtt2msg/tests/basic_test.sh.vagrant ~/basic_test.sh
+ln -sfn /vagrant/mqtt2msg/bin/tail_log.sh ~/tail_log.sh
+ln -sfn /vagrant/mqtt2msg/bin/reload_config.sh ~/reload_config.sh
+ln -sfn /vagrant/mqtt2msg/tests/basic_test.sh.vagrant ~/basic_test.sh
 SCRIPT
 
 $test_mqtt2msg = <<SCRIPT
+set -o errexit
 sudo systemctl status --full --no-pager mqtt2msg
 sleep 5  ; # give it a few secs for service to start
 ~/basic_test.sh
@@ -57,13 +62,15 @@ Vagrant.configure(2) do |config|
     vm_cpus = ENV['VM_CPUS'] || '2'
 
     config.vm.hostname = "mqtt2msgVM"
-    config.vm.box = "roboxes/ubuntu2004"
+    config.vm.box = "cloud-image/ubuntu-24.04"
     config.vm.box_check_update = false
 
     # config.vm.synced_folder "#{ENV['PWD']}", "/vagrant", sshfs_opts_append: "-o nonempty", disabled: false, type: "sshfs"
     # Optional: Uncomment line above and comment out the line below if you have
     # the vagrant sshfs plugin and would like to mount the directory using sshfs.
-    config.vm.synced_folder ".", "/vagrant", type: "rsync"
+    # env is created inside the VM. Without the exclude, rsync --delete wipes
+    # it on every "vagrant up" or "vagrant reload" and the service can't start.
+    config.vm.synced_folder ".", "/vagrant", type: "rsync", rsync__exclude: ["env/"]
 
     config.vm.network 'private_network', ip: "192.168.123.123"
 
