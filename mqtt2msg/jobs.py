@@ -10,6 +10,7 @@ import random
 from abc import ABC, abstractmethod
 from typing import Optional
 
+from mqtt2msg import const
 from mqtt2msg import log
 from mqtt2msg.config import Cfg
 from mqtt2msg.topic_state import (
@@ -223,6 +224,11 @@ class JobMqttMsg(Job):
             and payload_number < topic_state.off_low_water
         ):
             stm_event = TopicEvent.off
+        # wildcards go last, so they only get what nothing above cared about
+        elif const.ON_WILDCARD_NOT_OFF in topic_state.on:
+            stm_event = TopicEvent.on
+        elif const.OFF_WILDCARD_NOT_ON in topic_state.off:
+            stm_event = TopicEvent.off
         else:
             return
 
@@ -277,6 +283,9 @@ class JobMqttMsg(Job):
                     f"Ignoring _on_ event for {self.topic} due to time restriction"
                 )
                 return
+
+        if stm_event == TopicEvent.on:
+            topic_state.payload = self.payload
 
         for action in topic_state.handle_event(stm_event):
             await events_q.put(_alloc_job(action, self.topic))

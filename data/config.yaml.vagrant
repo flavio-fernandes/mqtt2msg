@@ -33,6 +33,15 @@ topics:
         priority: 0
         'on': ['yes', 'yeah', 'y', 'yay', 'go']
         'off': ['no', 'nope', 'n', 'nay', 'halt', 'bye']
+    /car/battery:
+        msg: 'EV {{payload}} %'
+        # on and off without quotes, to make sure that is okay too
+        on: '<not-off>'
+        off: ['off', null, '']
+    /washer/state:
+        msg: 'washer: {{payload}}'
+        'on': ['wash', 'spin']
+        'off': '<not-on>'
     # topics for testing timestamps. These are silly and stupid
     # in a real world scenario, but will let us test the logic.
     # They span the whole day (or next to nothing), so the outcome

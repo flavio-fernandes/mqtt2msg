@@ -136,7 +136,7 @@ async def main_loop():
 
         run_state = RunState()
         for topic, attrs in cfg.topics.items():
-            run_state.states[topic] = TopicState(topic, **attrs)
+            run_state.states[topic] = TopicState.from_config(topic, attrs)
             await client.subscribe(topic)
 
         task = asyncio.create_task(handle_mqtt_publish(client, mqtt_send_q))
