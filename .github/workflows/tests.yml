@@ -27,6 +27,19 @@ jobs:
       - run: pip install tox
       - run: tox -e py3
 
+  pep8:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: pip install tox
+      - run: tox -e pep8
+
   # Same steps as the Vagrantfile, using the runner itself instead of a VM
   integration:
     runs-on: ubuntu-24.04
