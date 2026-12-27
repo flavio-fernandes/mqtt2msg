@@ -91,7 +91,7 @@ async def handle_mqtt_messages(message_iter, events_q: asyncio.Queue):
 
             logger.debug(f"Received mqtt topic:{msg_topic} payload:{msg_payload}")
             await events_q.put(JobMqttMsg(msg_topic, msg_payload))
-    except MqttError as e:
+    except MqttError:
         if not stop_gracefully:
             raise
 
@@ -109,8 +109,6 @@ async def cancel_tasks(tasks):
 
 
 async def main_loop():
-    global stop_gracefully
-
     # https://pypi.org/project/asyncio-mqtt/
     logger.debug("Starting main event processing loop")
     cfg = Cfg()
