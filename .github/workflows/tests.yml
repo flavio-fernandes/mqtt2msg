@@ -1,0 +1,78 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install tox
+      - run: tox -e py3
+
+  # Same steps as the Vagrantfile, using the runner itself instead of a VM
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install mosquitto
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mosquitto mosquitto-clients python3-venv rsyslog
+          # address used by config.yaml.vagrant and basic_test.sh.vagrant
+          sudo ip address add 192.168.123.123/32 dev lo
+          printf 'allow_anonymous true\nlistener 1883 192.168.123.123\n' | \
+            sudo tee /etc/mosquitto/conf.d/localbroker.conf
+          sudo systemctl restart mosquitto
+
+      - name: Install and start mqtt2msg
+        run: |
+          sudo ln -s "${GITHUB_WORKSPACE}" /vagrant
+          /vagrant/mqtt2msg/bin/create-env.sh
+          sed -e "s,^User=.*,User=${USER}," \
+              -e 's,/home/vagrant/mqtt2msg.config.yaml,/vagrant/data/config.yaml.vagrant,' \
+              /vagrant/mqtt2msg/bin/mqtt2msg.service.vagrant | \
+            sudo tee /etc/systemd/system/mqtt2msg.service
+          sudo systemctl daemon-reload
+          sudo systemctl start mqtt2msg
+
+      - name: Wait for mqtt2msg to be subscribed
+        run: |
+          # This is the last topic in the config, and its 'on' is always ignored
+          TOPIC=/negative/combo_on_disabled
+          for _ in $(seq 30); do
+            mosquitto_pub -h 192.168.123.123 -t "${TOPIC}" -m on
+            sleep 1
+            sudo journalctl -u mqtt2msg --no-pager --output=cat | \
+              grep "Ignoring _on_ event for ${TOPIC}" && exit 0
+          done
+          echo 'mqtt2msg is not handling messages' >&2
+          exit 1
+
+      - name: Run basic test
+        run: /vagrant/mqtt2msg/tests/basic_test.sh.vagrant
+
+      - name: Show logs
+        if: failure()
+        run: sudo journalctl -u mqtt2msg -u mosquitto --no-pager
