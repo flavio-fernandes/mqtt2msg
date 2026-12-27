@@ -67,7 +67,7 @@ considered _off_. And to have the payload in the message, use the `{{payload}}` 
     /ev_charger/charging_percent:
         msg: 'EV {{payload}} %'
         'on': '<not-off>'
-        'off': ['off', null, '']
+        'off': ['off', '']
 ```
 The opposite, `'off': '<not-on>'`, matches anything that is not considered _on_. When used together
 with `on_high_water`, that includes any value below it, making `off_low_water` pointless.
