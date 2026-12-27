@@ -14,16 +14,22 @@ mqtt:
     message_topic: /msg
 topics:
     /motion/garage:
+        # Use {{payload}} to include the payload that triggered the message,
+        # like in 'garage is at {{payload}} degrees'
         msg: 'there is motion in the garage'
         # The payload value in order to enqueue this message.
         # Can be a list. Default is 'on'. Use '' to disable.
         # Note: on: null != on: ''
+        # Use '<not-off>' to match any payload that is not considered 'off'.
         # 'on': ''
         # Number of seconds to wait until automatically expiring.
         # use "0" to disable expiration.
         expiration: 20
         # The payload that triggers message to expire explicitly.
         # Kinda like 'on', but the opposite. :)
+        # Use '<not-on>' to match any payload that is not considered 'on'.
+        # Note: a topic can use '<not-off>' or '<not-on>', but not both.
+        # null inside a list is the same as '', the empty payload.
         'off': ['off', 'gone fishing']
         # low and high watermark float values that can be used as on/off
         on_high_water: 66.6

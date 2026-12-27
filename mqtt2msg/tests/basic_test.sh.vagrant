@@ -13,6 +13,24 @@ get_log_lines () {
   sudo journalctl -u mqtt2msg.service --no-pager --lines=${NUM_LINES} --output=cat > ${TMP_OUTPUT}
 }
 
+# Publishes are dampened to 1 per second, so the ones from previous tests can
+# still be on their way. Wait until there is nothing for a few seconds.
+wait_for_quiet () {
+  while mosquitto_sub -h ${MQTT_BROKER} -t '/msg/#' -C 1 -W 3 > /dev/null 2>&1; do : ; done
+}
+
+# Publish payload to topic and check what comes out of /msg because of that
+check_msg () {
+  TOPIC="$1" ; PAYLOAD="$2" ; EXPECTED="$3"
+  mosquitto_sub -h ${MQTT_BROKER} -t /msg -C 1 -W 10 -F '[%p]' > ${TMP_OUTPUT} &
+  SUB_PID=$!
+  sleep 0.5  ; # give it a chance to subscribe
+  mosquitto_pub -h ${MQTT_BROKER} -t "${TOPIC}" -m "${PAYLOAD}"
+  wait ${SUB_PID} || { echo "nothing in /msg after ${TOPIC} '${PAYLOAD}'" >&2; return 1; }
+  [ "$(cat ${TMP_OUTPUT})" == "[${EXPECTED}]" ] || \
+    { echo "wanted [${EXPECTED}] got $(cat ${TMP_OUTPUT})" >&2; return 1; }
+}
+
 echo TEST: Check the basic message on
 mosquitto_pub -h ${MQTT_BROKER} -t /garage/motion -m "on"
 get_log_lines
@@ -117,6 +135,19 @@ grep --quiet -E 'Dequeued /attic/motion' ${TMP_OUTPUT} || \
   { echo "FAILED in $0 line ${LINENO}" >&2; exit ${LINENO}; }
 grep --quiet -E 'Dequeued all entries' ${TMP_OUTPUT} || \
   { echo "FAILED in $0 line ${LINENO}" >&2; exit ${LINENO}; }
+
+echo TEST: Check not-off wildcard and payload in message
+wait_for_quiet
+check_msg /car/battery 41 'EV 41 %' || { echo "FAILED in $0 line ${LINENO}" >&2; exit ${LINENO}; }
+check_msg /car/battery 42 'EV 42 %' || { echo "FAILED in $0 line ${LINENO}" >&2; exit ${LINENO}; }
+check_msg /car/battery off ''       || { echo "FAILED in $0 line ${LINENO}" >&2; exit ${LINENO}; }
+check_msg /car/battery 43 'EV 43 %' || { echo "FAILED in $0 line ${LINENO}" >&2; exit ${LINENO}; }
+check_msg /car/battery '' ''        || { echo "FAILED in $0 line ${LINENO}" >&2; exit ${LINENO}; }
+
+echo TEST: Check not-on wildcard
+check_msg /washer/state wash 'washer: wash' || { echo "FAILED in $0 line ${LINENO}" >&2; exit ${LINENO}; }
+check_msg /washer/state spin 'washer: spin' || { echo "FAILED in $0 line ${LINENO}" >&2; exit ${LINENO}; }
+check_msg /washer/state 'all done' ''       || { echo "FAILED in $0 line ${LINENO}" >&2; exit ${LINENO}; }
 
 echo TEST: Check time restrictions -- positive case
 for tc in on_enabled_before  on_enabled_after  on_enabled_between \

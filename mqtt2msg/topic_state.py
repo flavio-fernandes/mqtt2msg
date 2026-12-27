@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+import re
 from collections import namedtuple
 from enum import Enum
 
@@ -134,6 +135,11 @@ TimeConstraint = namedtuple("TimeConstraint", "hour minute second")
 
 TimeConstraintRange = namedtuple("TimeConstraintRange", "start stop")
 
+PAYLOAD_MARKER = re.compile(r"{{\s*payload\s*}}")
+
+# YAML takes on and off as booleans, unless they are quoted
+CONFIG_ATTR_NAMES = {True: "on", False: "off"}
+
 
 class TopicState(StateMachine):
     def __init__(
@@ -157,7 +163,8 @@ class TopicState(StateMachine):
         # Initial state
         super().__init__(States[TopicStatesEnum.STATE_INACTIVE])
         self.topic = topic
-        self.msg = msg or topic
+        self.msg_template = msg or topic
+        self.payload = ""  # from the last 'on' event
         self.msg_topic = msg_topic
         self.priority = int(priority)
         self.expiration = int(expiration) if expiration else None
@@ -181,9 +188,32 @@ class TopicState(StateMachine):
             raise RuntimeError(f"{topic}: not turning off")
         if self.on and self.on.intersection(self.off):
             raise RuntimeError(f"{topic}: on and off should not have common value(s)")
+        self._check_wildcards()
 
         self.next_expiration = None
         logger.debug(f"Init state for {topic} with attrs {self.__dict__}")
+
+    @classmethod
+    def from_config(cls, topic, attrs):
+        return cls(topic, **{CONFIG_ATTR_NAMES.get(k, k): v for k, v in attrs.items()})
+
+    @property
+    def msg(self):
+        if not isinstance(self.msg_template, str):
+            return self.msg_template
+        # Note: using a function keeps backslashes in the payload as they are
+        return PAYLOAD_MARKER.sub(lambda _match: self.payload, self.msg_template)
+
+    def _check_wildcards(self):
+        not_off, not_on = const.ON_WILDCARD_NOT_OFF, const.OFF_WILDCARD_NOT_ON
+        if not_on in self.on:
+            raise RuntimeError(f"{self.topic}: {not_on} can only be used in off")
+        if not_off in self.off:
+            raise RuntimeError(f"{self.topic}: {not_off} can only be used in on")
+        if not_off in self.on and not_on in self.off:
+            raise RuntimeError(
+                f"{self.topic}: {not_off} and {not_on} can not be used together"
+            )
 
     @staticmethod
     def _parse_on_off(value, default_value):
@@ -192,7 +222,8 @@ class TopicState(StateMachine):
         if not value:
             return frozenset({})
         if isinstance(value, list):
-            return frozenset(value)
+            # null is the empty payload
+            return frozenset("" if v is None else v for v in value)
         return frozenset({value})
 
     @staticmethod

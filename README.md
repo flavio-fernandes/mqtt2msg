@@ -61,6 +61,18 @@ attribute. It is also possible to watch out for
 [high/low](https://github.com/flavio-fernandes/mqtt2msg/blob/fc331847044a0db3b4309a69c534fe16c73ffbb1/data/config.yaml.vagrant#L26-L27)
 watermark triggers for things like temperature.
 
+Instead of listing every payload, `'<not-off>'` can be used for matching anything that is not
+considered _off_. And to have the payload in the message, use the `{{payload}}` marker.
+```yaml
+    /ev_charger/charging_percent:
+        msg: 'EV {{payload}} %'
+        'on': '<not-off>'
+        'off': ['off', null, '']
+```
+The opposite, `'off': '<not-on>'`, matches anything that is not considered _on_. When used together
+with `on_high_water`, that includes any value below it, making `off_low_water` pointless.
+Since each wildcard depends on the other attribute, a topic can only use one of them.
+
 Take a look at [data/config.yaml.vagrant](https://github.com/flavio-fernandes/mqtt2msg/blob/master/data/config.yaml.vagrant)
 to see an example with all the attributes that can be used. The
 [Vagrantfile](https://github.com/flavio-fernandes/mqtt2msg/blob/master/Vagrantfile) can also be used as
